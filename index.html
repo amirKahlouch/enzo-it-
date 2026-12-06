@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ENZO Beauty DZ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#fff8f9;--card:#fff;--fg:#2a1a20;--muted:#7a6670;--accent:#d6336c;--accent-fg:#fff;--line:#f0dde3}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1216;--card:#26191f;--fg:#f8eaef;--muted:#b49aa5;--accent:#f06595;--accent-fg:#2a0f19;--line:#3a2630}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--fg);padding-inline:16px}
+header{display:flex;justify-content:space-between;align-items:center;padding-block:14px;max-width:960px;margin:auto}
+h1{font-size:1.3rem;margin:0;font-weight:800}
+h1 span{color:var(--accent)}
+main{max-width:960px;margin:auto;padding-bottom:90px}
+.intro{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.card img,.ph{width:100%;aspect-ratio:1;object-fit:cover;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:2rem}
+.card .b{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h3{margin:0;font-size:.95rem}
+.price{font-weight:800;color:var(--accent)}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:9px 12px;background:var(--accent);color:var(--accent-fg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.bar{position:fixed;inset-inline:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+dialog{border:0;border-radius:16px;width:min(440px,94vw);background:var(--card);color:var(--fg);padding:18px}
+dialog::backdrop{background:#0008}
+label{display:block;margin-top:10px;font-size:.9rem;color:var(--muted)}
+input,select,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.row{display:flex;justify-content:space-between;gap:8px;padding-block:6px;border-bottom:1px dashed var(--line)}
+.msg{margin-top:10px;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>ENZO <span>Beauty</span> DZ</h1><span style="color:var(--muted);font-size:.85rem">الدفع عند الاستلام</span></header>
+<main>
+<p class="intro">أدوات الحلاقة والعناية بالشعر النسائية. منتجات ENZO الأصلية.</p>
+<div id="grid" class="grid"></div>
+</main>
+<div class="bar"><div>السلة: <b id="cnt">0</b> • <b id="tot">0</b> دج</div><button id="open">اطلب الآن</button></div>
+
+<dialog id="dlg">
+<h2 style="margin:0">تأكيد الطلب</h2>
+<div id="lines"></div>
+<form id="f">
+<label for="name">الاسم الكامل</label><input id="name" required>
+<label for="phone">رقم الهاتف</label><input id="phone" type="tel" inputmode="tel" required pattern="0[5-7][0-9]{8}" placeholder="05XXXXXXXX">
+<label for="wilaya">الولاية</label><input id="wilaya" required placeholder="سطيف">
+<label for="addr">العنوان / البلدية</label><input id="addr" required>
+<div style="display:flex;gap:8px;margin-top:14px"><button type="submit" style="flex:1">أكّد الطلب</button><button type="button" class="ghost" id="close">إغلاق</button></div>
+<div class="msg" id="msg"></div>
+</form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ====== بدّل هاذو الزوج بقيم Supabase تاعك (Project Settings > API) ======
+const SUPABASE_URL = "PUT_YOUR_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "PUT_YOUR_ANON_KEY";
+// =======================================================================
+const demo = [
+ {id:1,name:"ENZO Barbie روز، جهاز تسخين الشمع",price:4000,image_url:null},
+ {id:2,name:"آلة حلاقة نسائية ENZO",price:null,image_url:null},
+ {id:3,name:"مكواة شعر ENZO",price:null,image_url:null}
+];
+const configured = !SUPABASE_URL.startsWith("PUT_");
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let products = [], cart = {};
+const $ = id => document.getElementById(id);
+const fmt = n => n==null ? "اتصل للسعر" : n.toLocaleString("fr-DZ")+" دج";
+
+async function load(){
+  if(sb){
+    const {data,error} = await sb.from("products").select("*").eq("active",true).order("id");
+    products = (!error && data) ? data : demo;
+  } else products = demo;
+  render();
+}
+function render(){
+  $("grid").innerHTML = products.map(p=>`
+   <div class="card">
+    ${p.image_url?`<img src="${p.image_url}" alt="" loading="lazy">`:`<div class="ph">💇‍♀️</div>`}
+    <div class="b"><h3>${p.name}</h3><div class="price">${fmt(p.price)}</div>
+    ${p.price==null?`<span style="color:var(--muted);font-size:.8rem">0552102894</span>`:`<button data-id="${p.id}">أضف للسلة</button>`}</div></div>`).join("");
+  $("grid").querySelectorAll("button").forEach(b=>b.onclick=()=>{cart[b.dataset.id]=(cart[b.dataset.id]||0)+1;sum()});
+}
+function sum(){
+  let c=0,t=0;
+  for(const id in cart){const p=products.find(x=>x.id==id);c+=cart[id];t+=cart[id]*p.price}
+  $("cnt").textContent=c;$("tot").textContent=t.toLocaleString("fr-DZ");
+  return {c,t};
+}
+$("open").onclick=()=>{
+  const {c}=sum(); if(!c){alert_("السلة خاوية");return}
+  $("lines").innerHTML=Object.keys(cart).map(id=>{const p=products.find(x=>x.id==id);return `<div class="row"><span>${p.name} ×${cart[id]}</span><b>${(p.price*cart[id]).toLocaleString("fr-DZ")}</b></div>`}).join("")+`<div class="row"><b>المجموع</b><b>${$("tot").textContent} دج</b></div>`;
+  $("msg").textContent="";$("dlg").showModal();
+};
+function alert_(m){$("open").textContent=m;setTimeout(()=>$("open").textContent="اطلب الآن",1500)}
+$("close").onclick=()=>$("dlg").close();
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  const items=Object.keys(cart).map(id=>{const p=products.find(x=>x.id==id);return {id:p.id,name:p.name,qty:cart[id],price:p.price}});
+  const order={customer_name:$("name").value,phone:$("phone").value,wilaya:$("wilaya").value,address:$("addr").value,items,total:sum().t};
+  $("msg").textContent="جاري الإرسال...";
+  if(!sb){$("msg").textContent="المتجر في وضع التجربة. اربط Supabase باش يتسجلو الطلبات.";return}
+  const {error}=await sb.from("orders").insert(order);
+  if(error){$("msg").textContent="صرات مشكلة، عاود ولا اتصل بنا: 0552102894";return}
+  $("msg").textContent="✅ وصلنا طلبك! نتصلو بيك قريب لتأكيد التوصيل.";
+  cart={};sum();$("f").reset();
+};
+load();
+</script>
+</body>
+</html>
